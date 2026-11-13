@@ -19,6 +19,7 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Yaml\Yaml;
 use Eccube\Common\EccubeConfig;
+use Plugin\SiteKit42\Controller\Admin\ConfigController;
 
 class PluginManager extends AbstractPluginManager
 {
@@ -34,9 +35,42 @@ class PluginManager extends AbstractPluginManager
     public function update(array $meta, ContainerInterface $container)
     {
         $fs = new Filesystem();
-        $routeYaml = $container->get(EccubeConfig::class)->get('plugin_data_realdir').'/SiteKit42/routes.yaml';
-        if (!$fs->exists($routeYaml)) {
+        $dataDir = $container->get(EccubeConfig::class)->get('plugin_data_realdir').'/SiteKit42';
+        $routeYaml = $dataDir.'/routes.yaml';
+        if (!$fs->exists($routeYaml) || !$this->isValidRouteYaml($routeYaml)) {
+            // 想定外の内容（旧版の脆弱性により書き込まれたルート定義など）は破棄する
             $fs->dumpFile($routeYaml, '');
+            $fs->remove($dataDir.'/google-site-verification.txt');
         }
+    }
+
+    /**
+     * routes.yaml が本プラグインの生成する形式（サイト確認用ルート 1 件のみ）であるかを判定する.
+     */
+    private function isValidRouteYaml(string $routeYaml): bool
+    {
+        try {
+            $routes = Yaml::parse((string) file_get_contents($routeYaml));
+        } catch (\Exception $e) {
+            return false;
+        }
+
+        if ($routes === null) {
+            return true;
+        }
+
+        if (!is_array($routes) || array_keys($routes) !== ['site_kit_google_site_verification']) {
+            return false;
+        }
+
+        $route = $routes['site_kit_google_site_verification'];
+
+        return is_array($route)
+            && array_keys($route) === ['path', 'controller']
+            && is_string($route['path'])
+            && preg_match(ConfigController::VERIFICATION_TOKEN_PATTERN, ltrim($route['path'], '/'))
+            && strpos($route['path'], '/') === 0
+            && substr_count($route['path'], '/') === 1
+            && $route['controller'] === ConfigController::class.'::siteVerification';
     }
 }
