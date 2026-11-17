@@ -129,7 +129,10 @@ class ConfigController extends AbstractController
         $file = $this->eccubeConfig['plugin_data_realdir'].'/SiteKit42/google-site-verification.txt';
         if (file_exists($file)) {
             $verificationToken = file_get_contents($file);
-            return new Response($verificationToken);
+            return new Response($verificationToken, Response::HTTP_OK, [
+                'Content-Type' => 'text/plain; charset=UTF-8',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
         }
 
         throw new NotFoundHttpException();

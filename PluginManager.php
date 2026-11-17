@@ -23,6 +23,12 @@ use Plugin\SiteKit42\Controller\Admin\ConfigController;
 
 class PluginManager extends AbstractPluginManager
 {
+    /**
+     * サイト確認用ルートのパスの形式.
+     * 更新時に旧版の ConfigController が読み込まれていても動くよう、ConfigController の定数には依存しない.
+     */
+    private const ROUTE_PATH_PATTERN = '/\A\/google[0-9a-zA-Z]{1,64}\.html\z/';
+
     public function install(array $meta, ContainerInterface $container)
     {
         $fs = new Filesystem();
@@ -68,9 +74,7 @@ class PluginManager extends AbstractPluginManager
         return is_array($route)
             && array_keys($route) === ['path', 'controller']
             && is_string($route['path'])
-            && preg_match(ConfigController::VERIFICATION_TOKEN_PATTERN, ltrim($route['path'], '/'))
-            && strpos($route['path'], '/') === 0
-            && substr_count($route['path'], '/') === 1
+            && preg_match(self::ROUTE_PATH_PATTERN, $route['path'])
             && $route['controller'] === ConfigController::class.'::siteVerification';
     }
 }

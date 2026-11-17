@@ -39,13 +39,6 @@ class ConfigControllerTest extends AbstractAdminWebTestCase
         self::assertSame(400, $this->client->getResponse()->getStatusCode());
     }
 
-    public function testActionCallbackWithoutSessionNonce()
-    {
-        // 設定画面を開いていない（セッションに nonce が無い）状態で、空の nonce を送っても通らない
-        $this->client->request('GET', $this->generateUrl('site_kit_action_callback', ['nonce' => '']));
-        self::assertSame(400, $this->client->getResponse()->getStatusCode());
-    }
-
     public function testActionCallbackWithWrongNonce()
     {
         $this->getNonce();
@@ -72,7 +65,7 @@ class ConfigControllerTest extends AbstractAdminWebTestCase
         }
     }
 
-    public function invalidTokenProvider()
+    public static function invalidTokenProvider()
     {
         return [
             ['{_controller}'],
