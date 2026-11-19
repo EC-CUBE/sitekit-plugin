@@ -31,17 +31,21 @@ class PluginManager extends AbstractPluginManager
 
     public function install(array $meta, ContainerInterface $container)
     {
-        $fs = new Filesystem();
-        $routeYaml = $container->get(EccubeConfig::class)->get('plugin_data_realdir').'/SiteKit42/routes.yaml';
-        if (!$fs->exists($routeYaml)) {
-            $fs->dumpFile($routeYaml, '');
-        }
+        // アンインストールしても app/PluginData は残るため、再インストール時も更新時と同じ検査を行う
+        $this->resetInvalidRouteYaml($container->get(EccubeConfig::class)->get('plugin_data_realdir').'/SiteKit42');
     }
 
     public function update(array $meta, ContainerInterface $container)
     {
+        $this->resetInvalidRouteYaml($container->get(EccubeConfig::class)->get('plugin_data_realdir').'/SiteKit42');
+    }
+
+    /**
+     * routes.yaml が無ければ空で作成し、想定外の内容であれば破棄する.
+     */
+    private function resetInvalidRouteYaml(string $dataDir): void
+    {
         $fs = new Filesystem();
-        $dataDir = $container->get(EccubeConfig::class)->get('plugin_data_realdir').'/SiteKit42';
         $routeYaml = $dataDir.'/routes.yaml';
         if (!$fs->exists($routeYaml) || !$this->isValidRouteYaml($routeYaml)) {
             // 想定外の内容（旧版の脆弱性により書き込まれたルート定義など）は破棄する
