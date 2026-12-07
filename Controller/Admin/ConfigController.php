@@ -42,6 +42,12 @@ class ConfigController extends AbstractController
     const SESSION_KEY_SITE_KIT_NONCE = 'session.sitekit.nonce';
 
     /**
+     * Google Search Console の HTML ファイル確認で使われるファイル名の形式.
+     * 例: google0123456789abcdef.html
+     */
+    const VERIFICATION_TOKEN_PATTERN = '/\Agoogle[0-9a-zA-Z]{1,64}\.html\z/';
+
+    /**
      * @var BaseInfoRepository
      */
     protected $baseInfoRepository;
@@ -123,7 +129,10 @@ class ConfigController extends AbstractController
         $file = $this->eccubeConfig['plugin_data_realdir'].'/SiteKit/google-site-verification.txt';
         if (file_exists($file)) {
             $verificationToken = file_get_contents($file);
-            return new Response($verificationToken);
+            return new Response($verificationToken, Response::HTTP_OK, [
+                'Content-Type' => 'text/plain; charset=UTF-8',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
         }
 
         throw new NotFoundHttpException();
@@ -131,18 +140,23 @@ class ConfigController extends AbstractController
 
     /**
      * @Route("/%eccube_admin_route%/cube_kit/action_callback", name="site_kit_action_callback", methods={"GET"})
-     * @Route("/cube_kit/action_callback", methods={"GET"})
      */
     public function actionCallback(Request $request, CacheUtil $cacheUtil, SystemService $systemService, RouterInterface $router)
     {
         $nonce = $this->session->get(self::SESSION_KEY_SITE_KIT_NONCE);
-        if ($nonce !== $request->get('nonce')) {
+        $requestNonce = $request->query->get('nonce');
+        if (!is_string($nonce) || $nonce === ''
+            || !is_string($requestNonce)
+            || !hash_equals($nonce, $requestNonce)) {
             throw new BadRequestHttpException();
         }
 
         if ($request->get('googlesitekit_verification_token')) {
             if ($request->get('googlesitekit_verification_token_type') == 'FILE') {
                 $token = $request->get('googlesitekit_verification_token');
+                if (!is_string($token) || !preg_match(self::VERIFICATION_TOKEN_PATTERN, $token)) {
+                    throw new BadRequestHttpException();
+                }
                 $filesystem = new Filesystem();
                 $filesystem->dumpFile(
                     $this->eccubeConfig['plugin_data_realdir'].'/SiteKit/google-site-verification.txt',
